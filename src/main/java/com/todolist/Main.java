@@ -1,9 +1,15 @@
+
 package com.todolist;
 
+import com.todolist.repository.inmemory.InMemoryTaskListRepository;
+import com.todolist.repository.inmemory.InMemoryTaskRepository;
+import com.todolist.repository.inmemory.InMemoryUserRepository;
+import com.todolist.repository.interfaces.TaskListRepository;
+import com.todolist.repository.interfaces.TaskRepository;
+import com.todolist.repository.interfaces.UserRepository;
 import com.todolist.service.AuthenticationService;
 import com.todolist.service.TaskListService;
 import com.todolist.service.TaskService;
-import com.todolist.storage.InMemoryStore;
 import com.todolist.ui.AuthenticationMenu;
 import com.todolist.ui.InputReader;
 import com.todolist.ui.MainMenu;
@@ -11,16 +17,29 @@ import com.todolist.ui.MainMenu;
 public class Main {
 
     public static void main(String[] args) {
-        InMemoryStore store = new InMemoryStore();
+        UserRepository userRepository = new InMemoryUserRepository();
+
+        TaskListRepository taskListRepository =
+                new InMemoryTaskListRepository(userRepository);
+
+        TaskRepository taskRepository =
+                new InMemoryTaskRepository(taskListRepository);
 
         AuthenticationService authenticationService =
-                new AuthenticationService(store);
+                new AuthenticationService(userRepository);
 
         TaskListService taskListService =
-                new TaskListService(authenticationService);
+                new TaskListService(
+                        authenticationService,
+                        taskListRepository
+                );
 
         TaskService taskService =
-                new TaskService(authenticationService);
+                new TaskService(
+                        authenticationService,
+                        taskListRepository,
+                        taskRepository
+                );
 
         InputReader input = new InputReader();
 

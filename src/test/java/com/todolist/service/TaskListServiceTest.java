@@ -7,7 +7,10 @@ import com.todolist.model.enums.Priority;
 import com.todolist.model.enums.TaskStatus;
 import com.todolist.model.valueobject.TaskId;
 import com.todolist.model.valueobject.TaskTitle;
-import com.todolist.storage.InMemoryStore;
+import com.todolist.repository.inmemory.InMemoryTaskListRepository;
+import com.todolist.repository.inmemory.InMemoryUserRepository;
+
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -18,14 +21,20 @@ class TaskListServiceTest {
     private AuthenticationService auth;
     private TaskListService service;
 
-    @BeforeEach
+@BeforeEach
     void setUp() {
-        InMemoryStore store = new InMemoryStore();
-        auth = new AuthenticationService(store);
-        service = new TaskListService(auth);
-        auth.register("alice", "password123");
-        auth.login("alice", "password123");
-    }
+    InMemoryUserRepository userRepository =
+            new InMemoryUserRepository();
+
+    InMemoryTaskListRepository taskListRepository =
+            new InMemoryTaskListRepository(userRepository);
+
+    auth = new AuthenticationService(userRepository);
+    service = new TaskListService(auth, taskListRepository);
+
+    auth.register("alice", "password123");
+    auth.login("alice", "password123");
+}
 
     @Test
     void shouldCreateList() {

@@ -1,31 +1,47 @@
+
 package com.todolist.service;
 
 import com.todolist.model.entity.TaskList;
 import com.todolist.model.entity.User;
 import com.todolist.model.valueobject.ListId;
 import com.todolist.model.valueobject.ListName;
+import com.todolist.model.valueobject.UserId;
+import com.todolist.repository.interfaces.TaskListRepository;
 
 import java.util.List;
 
 public class TaskListService {
 
     private final AuthenticationService authenticationService;
+    private final TaskListRepository taskListRepository;
 
-    public TaskListService(AuthenticationService authenticationService) {
+    public TaskListService(
+            AuthenticationService authenticationService,
+            TaskListRepository taskListRepository
+    ) {
         if (authenticationService == null) {
             throw new IllegalArgumentException(
                     "Authentication service cannot be null."
             );
         }
 
+        if (taskListRepository == null) {
+            throw new IllegalArgumentException(
+                    "Task list repository cannot be null."
+            );
+        }
+
         this.authenticationService = authenticationService;
+        this.taskListRepository = taskListRepository;
     }
 
     public TaskList createList(String name) {
-        User currentUser = requireAuthenticatedUser();
+        UserId ownerId = requireAuthenticatedUser().getId();
         ListName validatedName = new ListName(name);
 
-        boolean duplicateExists = currentUser.getTaskLists().stream()
+        boolean duplicateExists = taskListRepository
+                .findAllByOwnerId(ownerId)
+                .stream()
                 .anyMatch(list -> list.getName().equals(validatedName));
 
         if (duplicateExists) {
@@ -39,27 +55,26 @@ public class TaskListService {
                 validatedName
         );
 
-        currentUser.addTaskList(taskList);
+        taskListRepository.save(ownerId, taskList);
 
         return taskList;
     }
 
     public List<TaskList> getAllLists() {
-        User currentUser = requireAuthenticatedUser();
+        UserId ownerId = requireAuthenticatedUser().getId();
 
-        return currentUser.getTaskLists();
+        return taskListRepository.findAllByOwnerId(ownerId);
     }
 
     public void deleteList(ListId listId) {
-        User currentUser = requireAuthenticatedUser();
+        UserId ownerId = requireAuthenticatedUser().getId();
 
         if (listId == null) {
             throw new IllegalArgumentException("List ID cannot be null.");
         }
 
-        TaskList taskList = currentUser.getTaskLists().stream()
-                .filter(list -> list.getId().equals(listId))
-                .findFirst()
+        TaskList taskList = taskListRepository
+                .findByIdAndOwnerId(listId, ownerId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Not found."
                 ));
@@ -70,7 +85,9 @@ public class TaskListService {
             );
         }
 
-        currentUser.removeTaskList(taskList);
+        if (!taskListRepository.delete(listId, ownerId)) {
+            throw new IllegalArgumentException("Not found.");
+        }
     }
 
     private User requireAuthenticatedUser() {

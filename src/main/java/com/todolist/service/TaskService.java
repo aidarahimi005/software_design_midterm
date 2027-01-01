@@ -1,8 +1,14 @@
+
 package com.todolist.service;
 
-import com.todolist.model.entity.*;
-import com.todolist.model.enums.*;
+import com.todolist.model.entity.Task;
+import com.todolist.model.entity.TaskList;
+import com.todolist.model.entity.User;
+import com.todolist.model.enums.Priority;
+import com.todolist.model.enums.TaskStatus;
 import com.todolist.model.valueobject.*;
+import com.todolist.repository.interfaces.TaskListRepository;
+import com.todolist.repository.interfaces.TaskRepository;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -12,16 +18,46 @@ import java.util.List;
 public class TaskService {
 
     private final AuthenticationService authenticationService;
+    private final TaskListRepository taskListRepository;
+    private final TaskRepository taskRepository;
 
-    public TaskService(AuthenticationService authenticationService) {
+    public TaskService(
+            AuthenticationService authenticationService,
+            TaskListRepository taskListRepository,
+            TaskRepository taskRepository
+    ) {
         if (authenticationService == null) {
-            throw new IllegalArgumentException("Authentication service cannot be null.");
+            throw new IllegalArgumentException(
+                    "Authentication service cannot be null."
+            );
         }
+
+        if (taskListRepository == null) {
+            throw new IllegalArgumentException(
+                    "Task list repository cannot be null."
+            );
+        }
+
+        if (taskRepository == null) {
+            throw new IllegalArgumentException(
+                    "Task repository cannot be null."
+            );
+        }
+
         this.authenticationService = authenticationService;
+        this.taskListRepository = taskListRepository;
+        this.taskRepository = taskRepository;
     }
 
-    public Task addTask(ListId listId, String title, Priority priority, String dueDate) {
-        TaskList list = findOwnedList(listId);
+    public Task addTask(
+            ListId listId,
+            String title,
+            Priority priority,
+            String dueDate
+    ) {
+        UserId ownerId = requireAuthenticatedUser().getId();
+        findOwnedList(listId, ownerId);
+
         TaskTitle validatedTitle = new TaskTitle(title);
 
         if (priority == null) {
@@ -29,13 +65,24 @@ public class TaskService {
         }
 
         DueDate validatedDate = parseOptionalDueDate(dueDate);
-        Task task = new Task(TaskId.generate(), validatedTitle, priority, validatedDate);
-        list.addTask(task);
+
+        Task task = new Task(
+                TaskId.generate(),
+                validatedTitle,
+                priority,
+                validatedDate
+        );
+
+        taskRepository.save(ownerId, listId, task);
+
         return task;
     }
 
     public List<Task> getTasks(ListId listId) {
-        return findOwnedList(listId).getTasks();
+        UserId ownerId = requireAuthenticatedUser().getId();
+        findOwnedList(listId, ownerId);
+
+        return taskRepository.findAllByListId(listId, ownerId);
     }
 
     public void editTask(
@@ -45,7 +92,10 @@ public class TaskService {
             Priority priority,
             String dueDate
     ) {
-        Task task = findOwnedTask(listId, taskId);
+        UserId ownerId = requireAuthenticatedUser().getId();
+        Task task = findOwnedTask(listId, taskId, ownerId);
+
+        // Validate all input before mutating the task.
         TaskTitle validatedTitle = new TaskTitle(title);
 
         if (priority == null) {
@@ -53,6 +103,7 @@ public class TaskService {
         }
 
         DueDate validatedDate = parseOptionalDueDate(dueDate);
+
         task.edit(validatedTitle, priority, validatedDate);
     }
 
@@ -61,22 +112,38 @@ public class TaskService {
             TaskId taskId,
             TaskStatus status
     ) {
-        findOwnedTask(listId, taskId).changeStatus(status);
+        UserId ownerId = requireAuthenticatedUser().getId();
+
+        findOwnedTask(listId, taskId, ownerId).changeStatus(status);
     }
 
     public void deleteTask(ListId listId, TaskId taskId) {
-        TaskList list = findOwnedList(listId);
-        Task task = findOwnedTask(listId, taskId);
-        list.removeTask(task);
+        UserId ownerId = requireAuthenticatedUser().getId();
+
+        findOwnedList(listId, ownerId);
+        findOwnedTask(listId, taskId, ownerId);
+
+        if (!taskRepository.delete(taskId, listId, ownerId)) {
+            throw new IllegalArgumentException("Not found.");
+        }
     }
 
     public List<OverdueTask> getOverdueTasks() {
-        User user = requireAuthenticatedUser();
+        UserId ownerId = requireAuthenticatedUser().getId();
+
         List<OverdueTask> result = new ArrayList<>();
         LocalDate today = LocalDate.now();
 
-        for (TaskList list : user.getTaskLists()) {
-            for (Task task : list.getTasks()) {
+        List<TaskList> lists =
+                taskListRepository.findAllByOwnerId(ownerId);
+
+        for (TaskList list : lists) {
+            List<Task> tasks = taskRepository.findAllByListId(
+                    list.getId(),
+                    ownerId
+            );
+
+            for (Task task : tasks) {
                 if (task.getStatus() == TaskStatus.PENDING
                         && task.getDueDate().isPresent()
                         && task.getDueDate().get().isBefore(today)) {
@@ -111,30 +178,31 @@ public class TaskService {
         return result;
     }
 
-    private TaskList findOwnedList(ListId listId) {
-        User user = requireAuthenticatedUser();
-
+    private TaskList findOwnedList(ListId listId, UserId ownerId) {
         if (listId == null) {
             throw new IllegalArgumentException("Not found.");
         }
 
-        return user.getTaskLists().stream()
-                .filter(list -> list.getId().equals(listId))
-                .findFirst()
+        return taskListRepository.findByIdAndOwnerId(listId, ownerId)
                 .orElseThrow(() -> new IllegalArgumentException("Not found."));
     }
 
-    private Task findOwnedTask(ListId listId, TaskId taskId) {
-        TaskList list = findOwnedList(listId);
+    private Task findOwnedTask(
+            ListId listId,
+            TaskId taskId,
+            UserId ownerId
+    ) {
+        findOwnedList(listId, ownerId);
 
         if (taskId == null) {
             throw new IllegalArgumentException("Not found.");
         }
 
-        return list.getTasks().stream()
-                .filter(task -> task.getId().equals(taskId))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Not found."));
+        return taskRepository.findByIdAndListId(
+                taskId,
+                listId,
+                ownerId
+        ).orElseThrow(() -> new IllegalArgumentException("Not found."));
     }
 
     private User requireAuthenticatedUser() {
