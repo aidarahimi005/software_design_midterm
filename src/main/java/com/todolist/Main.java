@@ -1,6 +1,7 @@
 
 package com.todolist;
 
+import com.todolist.repository.RepositoryException;
 import com.todolist.repository.inmemory.InMemoryTaskListRepository;
 import com.todolist.repository.inmemory.InMemoryTaskRepository;
 import com.todolist.repository.inmemory.InMemoryUserRepository;
@@ -14,7 +15,13 @@ import com.todolist.ui.AuthenticationMenu;
 import com.todolist.ui.InputReader;
 import com.todolist.ui.MainMenu;
 
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 public class Main {
+
+    private static final Logger LOGGER =
+            Logger.getLogger(Main.class.getName());
 
     public static void main(String[] args) {
         UserRepository userRepository = new InMemoryUserRepository();
@@ -57,15 +64,29 @@ public class Main {
 
         boolean exit = false;
 
-        while (!exit) {
-            if (authenticationService.isLoggedIn()) {
-                mainMenu.run();
-            } else {
-                exit = authenticationMenu.run();
-            }
-        }
+        try {
+            while (!exit) {
+                try {
+                    if (authenticationService.isLoggedIn()) {
+                        mainMenu.run();
+                    } else {
+                        exit = authenticationMenu.run();
+                    }
+                } catch (RepositoryException exception) {
+                    LOGGER.log(
+                            Level.SEVERE,
+                            "A repository operation failed.",
+                            exception
+                    );
 
-        input.close();
-        System.out.println("Goodbye!");
+                    System.out.println(
+                            "A data-access error occurred. Please try again."
+                    );
+                }
+            }
+        } finally {
+            input.close();
+            System.out.println("Goodbye!");
+        }
     }
 }
