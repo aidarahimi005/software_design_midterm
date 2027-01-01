@@ -1,0 +1,64 @@
+@startuml ToDoListObjectDiagram
+
+title <size:20><b>TO-DO LIST APPLICATION</b></size>\n<size:14>Object Diagram — Example Runtime State</size>
+
+top to bottom direction
+
+skinparam backgroundColor #F8FAFC
+skinparam shadowing false
+skinparam roundcorner 14
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam object {
+    BackgroundColor #FFFFFF
+    BorderColor #64748B
+    FontColor #1E293B
+    AttributeFontColor #475569
+}
+skinparam ArrowColor #64748B
+skinparam linetype ortho
+
+object "alice: User" as user {
+    id = U001
+    username = "alice"
+}
+
+object "university: TaskList" as university {
+    id = L001
+    name = "University"
+}
+
+object "personal: TaskList" as personal {
+    id = L002
+    name = "Personal"
+}
+
+object "task1: Task" as task1 {
+    id = T001
+    title = "Study Algorithms"
+    priority = HIGH
+    status = PENDING
+}
+
+object "task2: Task" as task2 {
+    id = T002
+    title = "Finish UML diagrams"
+    priority = MEDIUM
+    status = PENDING
+}
+
+object "task3: Task" as task3 {
+    id = T003
+    title = "Buy groceries"
+    priority = LOW
+    status = COMPLETED
+}
+
+user *-- university : owns
+user *-- personal : owns
+
+university *-- task1 : contains
+university *-- task2 : contains
+personal *-- task3 : contains
+
+@enduml

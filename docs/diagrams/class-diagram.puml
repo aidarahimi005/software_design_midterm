@@ -1,0 +1,309 @@
+@startuml ToDoListClassDiagram
+
+' ===== GLOBAL STYLE =====
+top to bottom direction
+skinparam backgroundColor #F8FAFC
+skinparam shadowing false
+skinparam roundcorner 14
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam ArrowColor #64748B
+skinparam ArrowThickness 1.2
+skinparam packageBorderThickness 1.5
+skinparam classBorderThickness 1.2
+
+skinparam class {
+    BackgroundColor #FFFFFF
+    BorderColor #94A3B8
+    FontColor #1E293B
+    HeaderBackgroundColor #E2E8F0
+    AttributeFontColor #475569
+    StereotypeFontColor #64748B
+}
+
+skinparam interface {
+    BackgroundColor #FFFFFF
+    BorderColor #0D9488
+    FontColor #115E59
+}
+
+skinparam enum {
+    BackgroundColor #FFFFFF
+    BorderColor #D97706
+    FontColor #92400E
+}
+
+title <size:22><b>TO-DO LIST APPLICATION</b></size>\n<size:14>UML Class Diagram — Layered Architecture</size>
+
+' ===== DOMAIN =====
+package "01  DOMAIN MODEL" #EAF2FF {
+
+    class User {
+        - id: UserId
+        - username: Username
+        - passwordHash: PasswordHash
+        - taskLists: List<TaskList>
+        --
+        + addTaskList(taskList): void
+        + removeTaskList(taskList): boolean
+        + verifyPassword(password): boolean
+        + getTaskLists(): List<TaskList>
+    }
+
+    class TaskList {
+        - id: ListId
+        - name: ListName
+        - tasks: List<Task>
+        --
+        + addTask(task): void
+        + removeTask(task): boolean
+        + isEmpty(): boolean
+        + countPendingTasks(): long
+    }
+
+    class Task {
+        - id: TaskId
+        - title: TaskTitle
+        - priority: Priority
+        - dueDate: DueDate
+        - status: TaskStatus
+        --
+        + edit(title, priority, dueDate): void
+        + changeStatus(status): void
+        + getDueDate(): Optional<DueDate>
+    }
+
+    enum Priority {
+        LOW
+        MEDIUM
+        HIGH
+    }
+
+    enum TaskStatus {
+        PENDING
+        COMPLETED
+    }
+
+    class UserId <<value object>>
+    class Username <<value object>>
+    class PasswordHash <<value object>>
+    class ListId <<value object>>
+    class ListName <<value object>>
+    class TaskId <<value object>>
+    class TaskTitle <<value object>>
+    class DueDate <<value object>>
+
+    User "1" *-- "0..*" TaskList : owns
+    TaskList "1" *-- "0..*" Task : contains
+
+    User --> UserId
+    User --> Username
+    User --> PasswordHash
+
+    TaskList --> ListId
+    TaskList --> ListName
+
+    Task --> TaskId
+    Task --> TaskTitle
+    Task --> DueDate
+    Task --> Priority
+    Task --> TaskStatus
+}
+
+' ===== REPOSITORY INTERFACES =====
+package "02  REPOSITORY INTERFACES" #E5F7F3 {
+
+    interface UserRepository {
+        + save(user): void
+        + findByUsername(username): Optional<User>
+        + findById(userId): Optional<User>
+    }
+
+    interface TaskListRepository {
+        + save(ownerId, taskList): void
+        + findByIdAndOwnerId(listId, ownerId): Optional<TaskList>
+        + findAllByOwnerId(ownerId): List<TaskList>
+        + delete(listId, ownerId): boolean
+    }
+
+    interface TaskRepository {
+        + save(ownerId, listId, task): void
+        + findByIdAndListId(taskId, listId, ownerId): Optional<Task>
+        + findAllByListId(listId, ownerId): List<Task>
+        + delete(taskId, listId, ownerId): boolean
+    }
+}
+
+' ===== REPOSITORY IMPLEMENTATIONS =====
+package "03  IN-MEMORY IMPLEMENTATIONS" #E6F7ED {
+
+    class InMemoryUserRepository {
+        - usersById: Map<UserId, User>
+        - userIdsByUsername: Map<String, UserId>
+    }
+
+    class InMemoryTaskListRepository {
+        - userRepository: UserRepository
+    }
+
+    class InMemoryTaskRepository {
+        - taskListRepository: TaskListRepository
+    }
+
+    InMemoryUserRepository ..|> UserRepository
+    InMemoryTaskListRepository ..|> TaskListRepository
+    InMemoryTaskRepository ..|> TaskRepository
+
+    InMemoryTaskListRepository --> UserRepository
+    InMemoryTaskRepository --> TaskListRepository
+}
+
+' ===== SERVICES =====
+package "04  APPLICATION SERVICES" #FFF4E5 {
+
+    class AuthenticationService {
+        - userRepository: UserRepository
+        - currentUser: User
+        --
+        + register(username, password): User
+        + login(username, password): Optional<User>
+        + logout(): void
+        + getCurrentUser(): Optional<User>
+        + isLoggedIn(): boolean
+    }
+
+    class TaskListService {
+        - authenticationService: AuthenticationService
+        - taskListRepository: TaskListRepository
+        --
+        + createList(name): TaskList
+        + getAllLists(): List<TaskList>
+        + deleteList(listId): void
+    }
+
+    class TaskService {
+        - authenticationService: AuthenticationService
+        - taskListRepository: TaskListRepository
+        - taskRepository: TaskRepository
+        --
+        + addTask(listId, title, priority, dueDate): Task
+        + getTasks(listId): List<Task>
+        + editTask(listId, taskId, title, priority, dueDate): void
+        + changeTaskStatus(listId, taskId, status): void
+        + deleteTask(listId, taskId): void
+        + getOverdueTasks(): List<OverdueTask>
+    }
+
+    class OverdueTask <<record>> {
+        + task: Task
+        + listName: ListName
+    }
+
+    AuthenticationService --> UserRepository
+    TaskListService --> AuthenticationService
+    TaskListService --> TaskListRepository
+
+    TaskService --> AuthenticationService
+    TaskService --> TaskListRepository
+    TaskService --> TaskRepository
+    TaskService ..> OverdueTask
+}
+
+' ===== USER INTERFACE =====
+package "05  USER INTERFACE" #F3EAFE {
+
+    class AuthenticationMenu {
+        - authenticationService: AuthenticationService
+        - input: InputReader
+        --
+        + run(): boolean
+    }
+
+    class MainMenu {
+        - authenticationService: AuthenticationService
+        - taskService: TaskService
+        - taskListMenu: TaskListMenu
+        - input: InputReader
+        --
+        + run(): void
+    }
+
+    class TaskListMenu {
+        - taskListService: TaskListService
+        - taskService: TaskService
+        - input: InputReader
+        --
+        + run(): void
+    }
+
+    class TaskMenu {
+        - taskService: TaskService
+        - input: InputReader
+        - listId: ListId
+        --
+        + run(): void
+    }
+
+    class InputReader {
+        - scanner: Scanner
+        --
+        + readLine(prompt): String
+        + close(): void
+    }
+
+    class OutputFormatter <<utility>> {
+        {static} + printLists(lists): void
+        {static} + printTasks(tasks): void
+        {static} + printTask(task): void
+        {static} + printOverdueTasks(tasks): void
+        {static} + formatPriority(priority): String
+        {static} + formatStatus(status): String
+        {static} + printMessage(message): void
+    }
+
+    AuthenticationMenu --> AuthenticationService
+    AuthenticationMenu --> InputReader
+
+    MainMenu --> AuthenticationService
+    MainMenu --> TaskService
+    MainMenu --> TaskListMenu
+    MainMenu --> InputReader
+
+    TaskListMenu --> TaskListService
+    TaskListMenu --> TaskService
+    TaskListMenu --> InputReader
+
+    TaskMenu --> TaskService
+    TaskMenu --> InputReader
+
+    OutputFormatter ..> Task
+    OutputFormatter ..> TaskList
+    OutputFormatter ..> OverdueTask
+}
+
+' ===== APPLICATION ENTRY POINT =====
+package "06  APPLICATION ENTRY POINT" #FCE7EA {
+
+    class Main {
+        {static} + main(args): void
+    }
+
+    class RepositoryException <<exception>>
+
+    Main ..> InMemoryUserRepository : creates
+    Main ..> InMemoryTaskListRepository : creates
+    Main ..> InMemoryTaskRepository : creates
+
+    Main ..> AuthenticationService : creates
+    Main ..> TaskListService : creates
+    Main ..> TaskService : creates
+
+    Main ..> AuthenticationMenu : creates
+    Main ..> MainMenu : creates
+    Main ..> RepositoryException : handles
+}
+
+@enduml

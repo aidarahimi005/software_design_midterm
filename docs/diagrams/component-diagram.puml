@@ -1,0 +1,146 @@
+@startuml ToDoListComponentDiagram
+
+title <size:20><b>TO-DO LIST APPLICATION</b></size>\n<size:14>Component Diagram — Layered Architecture</size>
+
+left to right direction
+
+skinparam backgroundColor #F8FAFC
+skinparam shadowing false
+skinparam roundcorner 14
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam ArrowColor #64748B
+skinparam ComponentStyle rectangle
+
+skinparam package {
+    BorderColor #CBD5E1
+    FontColor #334155
+    BackgroundColor #F1F5F9
+}
+
+skinparam component {
+    BackgroundColor #EAF2FF
+    BorderColor #6487B8
+    FontColor #1E293B
+}
+
+skinparam interface {
+    BackgroundColor #DCFCE7
+    BorderColor #16A34A
+    FontColor #14532D
+}
+
+skinparam node {
+    BackgroundColor #F1F5F9
+    BorderColor #64748B
+}
+
+package "Presentation Layer" #EAF2FF {
+    component "AuthenticationMenu" as AuthMenu
+    component "MainMenu" as MainMenu
+    component "TaskListMenu" as ListMenu
+    component "TaskMenu" as TaskMenu
+    component "InputReader" as InputReader
+    component "OutputFormatter" as Formatter
+}
+
+package "Application Layer" #E0F2FE {
+    component "AuthenticationService" as AuthService
+    component "TaskListService" as ListService
+    component "TaskService" as TaskService
+}
+
+package "Repository Contracts" #DCFCE7 {
+    interface "UserRepository" as UserRepo
+    interface "TaskListRepository" as ListRepo
+    interface "TaskRepository" as TaskRepo
+}
+
+package "In-Memory Adapters" #FEF3C7 {
+    component "InMemoryUserRepository" as InMemoryUser
+    component "InMemoryTaskListRepository" as InMemoryList
+    component "InMemoryTaskRepository" as InMemoryTask
+}
+
+package "Domain Model" #FCE7F3 {
+    component "User" as User
+    component "TaskList" as TaskList
+    component "Task" as Task
+    component "Value Objects" as ValueObjects
+    component "Enums" as Enums
+}
+
+node "Application Entry Point" #EDE9FE {
+    component "Main\n(Composition Root)" as Main
+}
+
+' Presentation dependencies
+AuthMenu --> AuthService
+MainMenu --> AuthService
+MainMenu --> ListMenu
+MainMenu --> TaskService
+ListMenu --> ListService
+ListMenu --> TaskMenu
+TaskMenu --> TaskService
+
+AuthMenu --> InputReader
+MainMenu --> InputReader
+ListMenu --> InputReader
+TaskMenu --> InputReader
+
+TaskMenu --> Formatter
+ListMenu --> Formatter
+MainMenu --> Formatter
+
+' Application services depend on abstractions
+AuthService --> UserRepo
+ListService --> ListRepo
+ListService --> AuthService
+TaskService --> AuthService
+TaskService --> ListRepo
+TaskService --> TaskRepo
+
+' In-memory implementations realize repository contracts
+InMemoryUser ..|> UserRepo
+InMemoryList ..|> ListRepo
+InMemoryTask ..|> TaskRepo
+
+' Actual implementation dependencies
+InMemoryList --> UserRepo : uses
+InMemoryTask --> ListRepo : uses
+
+' Domain dependencies
+AuthService ..> User
+ListService ..> TaskList
+TaskService ..> Task
+TaskService ..> TaskList
+
+InMemoryUser ..> User
+InMemoryList ..> User
+InMemoryList ..> TaskList
+InMemoryTask ..> TaskList
+InMemoryTask ..> Task
+
+User ..> ValueObjects
+TaskList ..> ValueObjects
+Task ..> ValueObjects
+Task ..> Enums
+
+' Composition root creates and wires the application
+Main ..> AuthService : creates
+Main ..> ListService : creates
+Main ..> TaskService : creates
+Main ..> InMemoryUser : creates
+Main ..> InMemoryList : creates
+Main ..> InMemoryTask : creates
+Main ..> AuthMenu : creates
+Main ..> MainMenu : creates
+
+legend bottom
+  |= Relationship |= Meaning |
+  | --> | Dependency / usage |
+  | ..|> | Implements interface |
+  | ..> | Domain dependency |
+endlegend
+
+@enduml

@@ -1,0 +1,77 @@
+@startuml ToDoListDeploymentDiagram
+
+title <size:20><b>TO-DO LIST APPLICATION</b></size>\n<size:14>Deployment Diagram — Local Execution</size>
+
+top to bottom direction
+
+skinparam backgroundColor #F8FAFC
+skinparam shadowing false
+skinparam roundcorner 14
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam ArrowColor #64748B
+
+skinparam node {
+    BackgroundColor #EAF2FF
+    BorderColor #6487B8
+    FontColor #1E293B
+}
+
+skinparam artifact {
+    BackgroundColor #DCFCE7
+    BorderColor #16A34A
+    FontColor #14532D
+}
+
+skinparam database {
+    BackgroundColor #FEF3C7
+    BorderColor #D97706
+    FontColor #78350F
+}
+
+node "User's Computer" as computer {
+
+    node "Operating System" as os {
+
+        node "Java Virtual Machine (JVM)" as jvm {
+
+            artifact "To-Do List Application\n(Java Application)" as app {
+                component "CLI / Presentation Layer" as ui
+                component "Application Services" as services
+                component "Repository Layer" as repos
+                component "Domain Model" as domain
+            }
+
+            database "In-Memory Data Structures\n(HashMaps and Domain Aggregates)" as memory
+        }
+    }
+}
+
+actor User
+
+User --> ui : Keyboard input\nand console output
+
+ui --> services : Method calls
+services --> repos : Repository interfaces
+repos --> memory : Read / write
+
+note right of memory
+  UserRepository:
+  HashMap-based storage
+
+  TaskListRepository:
+  Task lists stored in User
+
+  TaskRepository:
+  Tasks stored in TaskList
+end note
+
+note bottom of jvm
+  All application components run
+  in the same JVM process.
+
+  No external database or
+  network service is used.
+end note
+
+@enduml
