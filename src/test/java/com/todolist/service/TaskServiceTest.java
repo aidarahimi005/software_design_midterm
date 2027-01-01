@@ -6,7 +6,9 @@ import com.todolist.model.enums.Priority;
 import com.todolist.model.enums.TaskStatus;
 import com.todolist.model.valueobject.DueDate;
 import com.todolist.model.valueobject.TaskId;
-import com.todolist.storage.InMemoryStore;
+import com.todolist.repository.inmemory.InMemoryTaskListRepository;
+import com.todolist.repository.inmemory.InMemoryTaskRepository;
+import com.todolist.repository.inmemory.InMemoryUserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -17,23 +19,40 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TaskServiceTest {
 
-    private AuthenticationService auth;
-    private TaskListService listService;
-    private TaskService taskService;
-    private TaskList list;
+        private AuthenticationService auth;
+        private TaskListService listService;
+        private TaskService taskService;
+        private TaskList list;
+        private InMemoryTaskRepository taskRepository;
 
-    @BeforeEach
-    void setUp() {
-        InMemoryStore store = new InMemoryStore();
-        auth = new AuthenticationService(store);
-        listService = new TaskListService(auth);
-        taskService = new TaskService(auth);
+        @BeforeEach
+void setUp() {
+    InMemoryUserRepository userRepository =
+            new InMemoryUserRepository();
 
-        auth.register("alice", "password123");
-        auth.login("alice", "password123");
+    InMemoryTaskListRepository taskListRepository =
+            new InMemoryTaskListRepository(userRepository);
 
-        list = listService.createList("Work");
-    }
+    taskRepository = new InMemoryTaskRepository(taskListRepository);
+
+    auth = new AuthenticationService(userRepository);
+
+    listService = new TaskListService(
+            auth,
+            taskListRepository
+    );
+
+    taskService = new TaskService(
+            auth,
+            taskListRepository,
+            taskRepository
+    );
+
+    auth.register("alice", "password123");
+    auth.login("alice", "password123");
+
+    list = listService.createList("Work");
+}
 
     @Test
     void shouldAddTask() {
@@ -276,8 +295,10 @@ class TaskServiceTest {
                 DueDate.parse(LocalDate.now().minusDays(5).toString())
         );
 
-        list.addTask(laterOverdue);
-        list.addTask(earlierOverdue);
+        var ownerId = auth.getCurrentUser().orElseThrow().getId();
+
+taskRepository.save(ownerId, list.getId(), laterOverdue);
+taskRepository.save(ownerId, list.getId(), earlierOverdue);
 
         List<TaskService.OverdueTask> overdue =
                 taskService.getOverdueTasks();
@@ -303,7 +324,9 @@ class TaskServiceTest {
         );
 
         task.changeStatus(TaskStatus.COMPLETED);
-        list.addTask(task);
+        var ownerId = auth.getCurrentUser().orElseThrow().getId();
+
+taskRepository.save(ownerId, list.getId(), task);
 
         assertTrue(taskService.getOverdueTasks().isEmpty());
     }
