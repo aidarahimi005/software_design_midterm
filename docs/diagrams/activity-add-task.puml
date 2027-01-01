@@ -1,0 +1,81 @@
+@startuml ToDoListActivityDiagram
+
+title <size:20><b>TO-DO LIST APPLICATION</b></size>\n<size:14>Activity Diagram — Add Task</size>
+
+skinparam backgroundColor #F8FAFC
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam ArrowColor #64748B
+skinparam activity {
+    BackgroundColor #E0F2FE
+    BorderColor #0284C7
+    FontColor #0F172A
+    DiamondBackgroundColor #FEF3C7
+    DiamondBorderColor #D97706
+    StartColor #16A34A
+    EndColor #DC2626
+    BarColor #64748B
+}
+skinparam note {
+    BackgroundColor #F1F5F9
+    BorderColor #94A3B8
+}
+
+start
+
+:User opens the Add Task option;
+:TaskMenu requests task information;
+:Read title;
+:Read priority;
+:Read optional due date;
+
+:TaskService.addTask();
+
+if (User authenticated?) then (Yes)
+else (No)
+    :Display authentication error;
+    stop
+endif
+
+:Find TaskList owned by current user;
+
+if (TaskList exists and belongs to user?) then (Yes)
+else (No)
+    :Display Not found error;
+    stop
+endif
+
+:Validate task title;
+
+if (Title valid?) then (Yes)
+else (No)
+    :Display validation error;
+    stop
+endif
+
+:Validate priority;
+
+if (Priority is valid?) then (Yes)
+else (No)
+    :Display validation error;
+    stop
+endif
+
+:Parse optional due date;
+
+if (Due date empty or valid and not in the past?) then (Yes)
+else (No)
+    :Display date validation error;
+    stop
+endif
+
+:Generate Task ID;
+:Create Task with PENDING status;
+:TaskRepository.save(ownerId, listId, task);
+:Return created Task to TaskMenu;
+:Display success message and task details;
+
+stop
+
+@enduml
