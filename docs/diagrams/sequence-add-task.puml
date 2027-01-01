@@ -1,0 +1,104 @@
+@startuml SequenceAddTask
+
+title <size:20><b>ADD TASK</b></size>\n<size:13>Sequence Diagram — To-Do List Application</size>
+
+
+skinparam backgroundColor #F8FAFC
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam sequence {
+    ArrowColor #64748B
+    ActorBorderColor #64748B
+    ActorBackgroundColor #E2E8F0
+    ParticipantBorderColor #64748B
+    ParticipantBackgroundColor #EAF2FF
+    ParticipantFontColor #1E293B
+    LifeLineBorderColor #94A3B8
+    LifeLineBackgroundColor #F1F5F9
+    ActivationBorderColor #0D9488
+    ActivationBackgroundColor #CCFBF1
+    GroupBorderColor #94A3B8
+    GroupBackgroundColor #F1F5F9
+    BoxBorderColor #CBD5E1
+    BoxBackgroundColor #F8FAFC
+    MessageAlign center
+}
+
+autonumber
+
+actor User
+participant TaskMenu
+participant InputReader
+participant TaskService
+participant AuthenticationService
+participant TaskListRepository
+participant TaskRepository
+entity Task
+
+User -> TaskMenu: Select "Add Task"
+activate TaskMenu
+
+TaskMenu -> InputReader: readLine("Title")
+activate InputReader
+InputReader --> TaskMenu: title
+deactivate InputReader
+
+TaskMenu -> TaskMenu: readPriority()
+
+TaskMenu -> InputReader: readLine("Due date")
+activate InputReader
+InputReader --> TaskMenu: dueDate
+deactivate InputReader
+
+TaskMenu -> TaskService: addTask(listId, title, priority, dueDate)
+activate TaskService
+
+TaskService -> AuthenticationService: getCurrentUser()
+activate AuthenticationService
+AuthenticationService --> TaskService: Optional<User>
+deactivate AuthenticationService
+
+TaskService -> TaskService: requireAuthenticatedUser()
+TaskService -> TaskListRepository: findByIdAndOwnerId(listId, ownerId)
+activate TaskListRepository
+TaskListRepository --> TaskService: Optional<TaskList>
+deactivate TaskListRepository
+
+TaskService -> TaskService: Validate title and due date
+TaskService -> Task: Create new Task
+activate Task
+Task --> TaskService: Task instance
+deactivate Task
+
+TaskService -> TaskRepository: save(ownerId, listId, task)
+activate TaskRepository
+
+TaskRepository -> TaskListRepository: Find owned TaskList
+activate TaskListRepository
+TaskListRepository --> TaskRepository: TaskList
+deactivate TaskListRepository
+
+TaskRepository -> Task: Add task to TaskList
+activate Task
+Task --> TaskRepository: Task added
+deactivate Task
+
+TaskRepository --> TaskService: Save completed
+deactivate TaskRepository
+
+TaskService --> TaskMenu: Created Task
+deactivate TaskService
+
+TaskMenu -> User: Display success message and Task details
+deactivate TaskMenu
+
+note over TaskService, TaskRepository
+  The UI communicates only with the service.
+  The service uses repository interfaces.
+  The in-memory repository stores tasks
+  inside the TaskList aggregate.
+end note
+
+@enduml

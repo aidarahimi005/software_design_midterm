@@ -4,28 +4,30 @@ import com.todolist.model.entity.User;
 import com.todolist.model.valueobject.PasswordHash;
 import com.todolist.model.valueobject.UserId;
 import com.todolist.model.valueobject.Username;
-import com.todolist.storage.InMemoryStore;
+import com.todolist.repository.interfaces.UserRepository;
 
 import java.util.Optional;
 
 public class AuthenticationService {
 
-    private final InMemoryStore store;
+    private final UserRepository userRepository;
     private User currentUser;
 
-    public AuthenticationService(InMemoryStore store) {
-        if (store == null) {
-            throw new IllegalArgumentException("Store cannot be null.");
+    public AuthenticationService(UserRepository userRepository) {
+        if (userRepository == null) {
+            throw new IllegalArgumentException(
+                    "User repository cannot be null."
+            );
         }
 
-        this.store = store;
+        this.userRepository = userRepository;
     }
 
     public User register(String username, String password) {
         Username validatedUsername = new Username(username);
         PasswordHash passwordHash = PasswordHash.create(password);
 
-        if (store.findUserByUsername(validatedUsername).isPresent()) {
+        if (userRepository.findByUsername(validatedUsername).isPresent()) {
             throw new IllegalArgumentException("Username already exists.");
         }
 
@@ -35,7 +37,7 @@ public class AuthenticationService {
                 passwordHash
         );
 
-        store.saveUser(user);
+        userRepository.save(user);
 
         return user;
     }
@@ -54,7 +56,7 @@ public class AuthenticationService {
         }
 
         Optional<User> user =
-                store.findUserByUsername(validatedUsername);
+                userRepository.findByUsername(validatedUsername);
 
         if (user.isEmpty() || !user.get().verifyPassword(password)) {
             return Optional.empty();

@@ -1,7 +1,8 @@
 package com.todolist.service;
 
 import com.todolist.model.entity.User;
-import com.todolist.storage.InMemoryStore;
+import com.todolist.model.valueobject.Username;
+import com.todolist.repository.inmemory.InMemoryUserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -11,13 +12,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AuthenticationServiceTest {
 
-    private InMemoryStore store;
+    private InMemoryUserRepository userRepository;
     private AuthenticationService service;
 
     @BeforeEach
     void setUp() {
-        store = new InMemoryStore();
-        service = new AuthenticationService(store);
+        userRepository = new InMemoryUserRepository();
+        service = new AuthenticationService(userRepository);
     }
 
     @Test
@@ -27,7 +28,10 @@ class AuthenticationServiceTest {
         assertNotNull(user);
         assertEquals("alice", user.getUsername().value());
         assertTrue(user.verifyPassword("password123"));
-        assertEquals(1, store.getAllUsers().size());
+
+        assertTrue(
+                userRepository.findById(user.getId()).isPresent()
+        );
     }
 
     @Test
@@ -46,7 +50,9 @@ class AuthenticationServiceTest {
                 () -> service.register("  alice  ", "anotherPassword")
         );
 
-        assertEquals(1, store.getAllUsers().size());
+        assertTrue(
+                userRepository.findByUsername(new Username("alice")).isPresent()
+        );
     }
 
     @Test
